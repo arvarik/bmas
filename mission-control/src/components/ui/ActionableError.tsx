@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { AlertTriangle, ExternalLink, RotateCcw } from "lucide-react";
 
 const DEFAULT_DOCS_URL =
@@ -8,7 +9,7 @@ const DEFAULT_DOCS_URL =
 export function ActionableError({
   component,
   cause,
-  timestamp = new Date().toISOString(),
+  timestamp,
   onRetry,
   docsUrl = DEFAULT_DOCS_URL,
   compact = false,
@@ -20,13 +21,15 @@ export function ActionableError({
   docsUrl?: string;
   compact?: boolean;
 }) {
+  const [defaultTimestamp] = useState(() => new Date().toISOString());
+  const effectiveTimestamp = timestamp ?? defaultTimestamp;
   return (
     <div className={`actionable-error ${compact ? "actionable-error--compact" : ""}`} role="alert">
       <AlertTriangle size={18} aria-hidden="true" />
       <div className="actionable-error__body">
         <strong>{component} failed</strong>
         <p>{cause}</p>
-        <time dateTime={timestamp}>{new Date(timestamp).toLocaleString()}</time>
+        <time dateTime={effectiveTimestamp}>{new Date(effectiveTimestamp).toLocaleString()}</time>
       </div>
       <div className="actionable-error__actions">
         {onRetry ? (

@@ -1306,6 +1306,7 @@
 .variant-chip{background:var(--accent-subtle);color:var(--accent-primary);font-size:var(--text-xs);font-weight:var(--weight-medium);padding:1px 6px;border-radius:var(--radius-full);text-transform:capitalize}
 
 /* ── Phase 4: BlackboardGraph (doc 08 §3) ─────────────────────────── */
+.react-flow__background{background:transparent}
 .bb-graph-node{transition:box-shadow 200ms ease}
 .bb-graph-node:hover{box-shadow:var(--shadow-md)}
 .bb-graph-empty{text-align:center}

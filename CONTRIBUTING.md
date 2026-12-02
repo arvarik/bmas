@@ -13,7 +13,7 @@ CI toolchain:
 
 - **Python 3.13** (with [uv](https://docs.astral.sh/uv/) `0.13.x` recommended
   for lockfile management)
-- **Node.js 22** and **npm** (`10` or `11`)
+- **Node.js 26** and **npm** (`11`)
 - **Redis** (`7` or `8`) for stack-backed tests and live projections
 - **Docker 24+** and **Docker Compose 2.20+** for full container builds
 - **`curl`** for starter and health scripts

@@ -11,7 +11,7 @@ command -v "$PYTHON_COMMAND" >/dev/null 2>&1 || {
   exit 1
 }
 command -v node >/dev/null 2>&1 || {
-  echo "ERROR: Install Node.js 22." >&2
+  echo "ERROR: Install Node.js 26." >&2
   exit 1
 }
 command -v npm >/dev/null 2>&1 || {
@@ -26,8 +26,8 @@ python_version="$($PYTHON_COMMAND -c 'import sys; print(f"{sys.version_info.majo
 }
 
 node_major="$(node -p 'process.versions.node.split(".")[0]')"
-[[ "$node_major" == "22" ]] || {
-  echo "ERROR: Node.js 22 is required. Found $(node --version)." >&2
+[[ "$node_major" == "26" ]] || {
+  echo "ERROR: Node.js 26 is required. Found $(node --version)." >&2
   exit 1
 }
 

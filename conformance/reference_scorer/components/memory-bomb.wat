@@ -18,5 +18,5 @@
   )
   (core instance $i (instantiate $m))
   (func (export "score") (param "expected" string) (param "actual" string) (result (tuple f64 bool))
-    (canon lift (core func $i "score") (memory $i "memory") (realloc (func $i "cabi_realloc")) string-encoding=utf8))
+    (canon lift (core func $i "score") (memory (core memory $i "memory")) (realloc (core func $i "cabi_realloc")) string-encoding=utf8))
 )

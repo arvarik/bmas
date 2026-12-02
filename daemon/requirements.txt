@@ -10,4 +10,4 @@ python-multipart>=0.0.32,<1  # FastAPI multipart form data (file uploads, doc 17
 cryptography>=46.0.0,<51     # Ed25519 signing for activation and effect grants (Foundation)
 jsonschema>=4.26.0,<5        # Evaluation contract and scorer configuration validation
 numpy>=2.5.2,<3              # Vectorized frozen-analysis engine (bootstrap and sign-flip replicates)
-wasmtime>=48.0.0,<49         # WebAssembly component execution for sandboxed scorers
+wasmtime>=51.0.0,<52         # WebAssembly component execution for sandboxed scorers

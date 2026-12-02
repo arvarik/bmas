@@ -157,7 +157,7 @@ export function AgentDetailClient({ role }: { role: string }) {
             </div>
           </header>
 
-          <nav className="task-tabs agent-detail__tabs" role="tablist" aria-label="Agent detail views">
+          <div className="task-tabs agent-detail__tabs" role="tablist" aria-label="Agent detail views">
             {TABS.map((item) => {
               const count = item.id === "skills" ? skills?.items.length : item.id === "toolsets" ? toolsets?.items.length : undefined;
               return (
@@ -174,7 +174,7 @@ export function AgentDetailClient({ role }: { role: string }) {
                 </button>
               );
             })}
-          </nav>
+          </div>
 
           {tab === "overview" ? (
             <section className="agent-detail__panel" role="tabpanel">

@@ -310,6 +310,12 @@ export function SelectMenu({
                 className={`select-menu__option ${index === activeIndex ? "select-menu__option--active" : ""} ${option.disabled ? "select-menu__option--disabled" : ""}`}
                 onMouseEnter={() => { if (!option.disabled) setActiveIndex(index); }}
                 onClick={() => commit(index)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    commit(index);
+                  }
+                }}
               >
                 {option.icon ? <span className="select-menu__icon" aria-hidden="true">{option.icon}</span> : null}
                 <span className="select-menu__option-text">

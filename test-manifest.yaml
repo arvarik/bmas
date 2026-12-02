@@ -1146,7 +1146,7 @@ groups:
   - id: mission-control.lint
     state: active_required
     owner: mission-control
-    purpose: Lint the Mission Control source with eslint.
+    purpose: Lint the Mission Control source with oxlint.
     argv: ["npm", "run", "lint"]
     working_directory: mission-control
     timeout_seconds: 600
