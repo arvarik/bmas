@@ -1,0 +1,41 @@
+name: Feature request
+description: Propose an improvement or new capability for Stigmergic (bmas)
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for sharing an idea. Please search existing [issues](https://github.com/arvarik/bmas/issues?q=is%3Aissue) before opening a new request.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What workflow or limitation are you running into today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the behavior, API contract, or UI flow you want to add.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Runtimes (Classic, Patchboard, Stigmergic workspace)
+        - Daemon & Runtime Journal
+        - Agent Protocol & Hermes Integration
+        - Mission Control UI
+        - Benchmarking & Evaluation
+        - LiteLLM & Model Routing
+        - CLI, Docker & Operations
+        - Other
+    validations:
+      required: true

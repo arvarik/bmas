@@ -1,13 +1,13 @@
-fastapi>=0.137.0        # Requires lifespan= parameter (added in 0.93)
-uvicorn[standard]>=0.49.0  # ASGI server with uvloop + httptools
-httpx>=0.28.1           # Async HTTP client for agent dispatch
-redis[hiredis]>=8.0.0   # Async Redis with C-accelerated parser (RESP3 default, legacy shapes preserved)
-pydantic>=2.13.4        # Request/response validation
-pyyaml>=6.0.3           # bmas.yaml config file loading
-aiosqlite>=0.22.0       # Async SQLite for task history persistence
-pymupdf>=1.27.0         # PDF text extraction (doc 17 §3)
-python-multipart>=0.0.32  # FastAPI multipart form data (file uploads, doc 17 §3)
-cryptography>=46.0.0    # Ed25519 signing for activation and effect grants (Foundation)
-jsonschema>=4.26.0      # Evaluation contract and scorer configuration validation
-numpy>=2.5.2            # Vectorized frozen-analysis engine (bootstrap and sign-flip replicates)
-wasmtime>=48.0.0,<49    # WebAssembly component execution for sandboxed scorers
+fastapi>=0.137.0,<1          # Requires lifespan= parameter (added in 0.93)
+uvicorn[standard]>=0.49.0,<1 # ASGI server with uvloop + httptools
+httpx>=0.28.1,<1             # Async HTTP client for agent dispatch
+redis[hiredis]>=8.0.0,<9     # Async Redis with C-accelerated parser (RESP3 default, legacy shapes preserved)
+pydantic>=2.13.4,<3          # Request/response validation
+pyyaml>=6.0.3,<7             # bmas.yaml config file loading
+aiosqlite>=0.22.0,<1         # Async SQLite for task history persistence
+pymupdf>=1.27.0,<2           # PDF text extraction (doc 17 §3)
+python-multipart>=0.0.32,<1  # FastAPI multipart form data (file uploads, doc 17 §3)
+cryptography>=46.0.0,<51     # Ed25519 signing for activation and effect grants (Foundation)
+jsonschema>=4.26.0,<5        # Evaluation contract and scorer configuration validation
+numpy>=2.5.2,<3              # Vectorized frozen-analysis engine (bootstrap and sign-flip replicates)
+wasmtime>=48.0.0,<49         # WebAssembly component execution for sandboxed scorers

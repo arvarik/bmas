@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # create GitHub Release and upload archive assets
+      id-token: write # OIDC token for Sigstore/SLSA artifact attestation
+      attestations: write # publish build provenance attestation bundle
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify tag commit is an ancestor of origin/main
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tag ${TAG} (${GITHUB_SHA}) is not an ancestor of origin/main."
+            exit 1
+          fi
+
+      - name: Build release source archive
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          ARCHIVE="bmas-${TAG}.tar.gz"
+          git archive --format=tar.gz --prefix="bmas-${TAG#v}/" -o "$ARCHIVE" HEAD
+          sha256sum "$ARCHIVE" > "${ARCHIVE}.sha256"
+
+      - name: Attest release archive provenance
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: bmas-${{ github.ref_name }}.tar.gz
+          create-storage-record: false
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          ARCHIVE="bmas-${TAG}.tar.gz"
+          cp "$BUNDLE_PATH" "${ARCHIVE}.intoto.jsonl"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists — uploading signed assets."
+            gh release upload "$TAG" "$ARCHIVE" "${ARCHIVE}.sha256" "${ARCHIVE}.intoto.jsonl" \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            FLAGS=()
+            if [[ "$TAG" == *-* ]]; then
+              FLAGS+=(--prerelease)
+            fi
+            gh release create "$TAG" "$ARCHIVE" "${ARCHIVE}.sha256" "${ARCHIVE}.intoto.jsonl" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$TAG" \
+              --generate-notes \
+              "${FLAGS[@]}"
+          fi

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the documentation
+    url: https://github.com/arvarik/bmas/blob/main/docs/README.md
+    about: Quick start, configuration reference, operations, and architecture guides
+  - name: Report a security vulnerability
+    url: https://github.com/arvarik/bmas/security/advisories/new
+    about: Privately report security issues instead of opening a public issue
