@@ -40,7 +40,7 @@ export function JudgesPageClient() {
   const [authoring, setAuthoring] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [form, setForm] = useState<AnchorSetForm>(() => defaultAnchorSetForm());
-  const now = useMemo(() => new Date(), []);
+  const [now] = useState(() => new Date());
   const load = useCallback(async () => {
     try {
       const [anchorResponse, scorerResponse] = await Promise.all([

@@ -38,7 +38,7 @@ describe("Hermes agent API routes", () => {
     });
     const [url, init] = upstreamFetch.mock.calls[0];
     expect(url).toBe("http://agent:8000/v1/skills");
-    expect((init?.headers as Headers).get("authorization")).toBe("Bearer execute-secret");
+    expect((init?.headers as Headers | undefined)?.get("authorization")).toBe("Bearer execute-secret");
   });
 
   it("returns resolved toolsets without a Dashboard request", async () => {

@@ -108,13 +108,13 @@ Each daemon response crosses a server route before a client component uses it.
 
 | Part | Version |
 |:---|:---|
-| Next.js App Router | 16.3.1 |
-| React | 19.2.7 |
-| TypeScript | 6.x |
-| Vitest | 4.1.x |
-| Playwright | 1.62.x |
+| Next.js App Router | 16.5.0 |
+| React | 19.3.1 |
+| TypeScript | 7.0.x |
+| Vitest | 5.1.x |
+| Playwright | 1.65.x |
 
-The production Dockerfile uses Node.js 22.23.2 on Alpine 3.23.
+The production Dockerfile uses Node.js 26 on Debian 13 (trixie-slim).
 
 ## Development
 

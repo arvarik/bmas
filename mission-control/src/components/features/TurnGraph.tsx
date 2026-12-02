@@ -1041,7 +1041,7 @@ export function TurnGraph({ activeTurns, completedTurns, isLive, narrations = []
         fitViewOptions={{ padding: isMobile ? 0.1 : 0.2 }}
         minZoom={0.15}
         maxZoom={2}
-        colorMode="dark"
+        forceColorMode="dark"
         proOptions={{ hideAttribution: true }}
         nodesConnectable={false}
         nodesDraggable

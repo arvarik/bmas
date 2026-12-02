@@ -44,5 +44,5 @@
     (with "bmas:scorer/logical-time@0.1.0" (instance (export "now" (func $now))))
     (with "bmas:scorer/deterministic-random@0.1.0" (instance (export "next-word" (func $next_word))))))
   (func (export "score") (param "expected" string) (param "actual" string) (result (tuple f64 bool))
-    (canon lift (core func $i "score") (memory $i "memory") (realloc (func $i "cabi_realloc")) string-encoding=utf8))
+    (canon lift (core func $i "score") (memory (core memory $i "memory")) (realloc (core func $i "cabi_realloc")) string-encoding=utf8))
 )

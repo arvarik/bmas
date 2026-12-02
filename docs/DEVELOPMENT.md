@@ -5,7 +5,7 @@ This guide defines one supported local development setup.
 ## Required tools
 
 - Python 3.13
-- Node.js 22
+- Node.js 26
 - npm
 - Docker 24 or newer
 - Docker Compose 2.20 or newer

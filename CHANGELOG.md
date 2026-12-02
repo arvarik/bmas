@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Upgraded `wasmtime` from `48.0.0` to `51.0.0` across `daemon/` and `toolchain-pins.yaml`, and updated conformance scorer `.wat` fixtures to Wasmtime 51 strict component index syntax.
+- Standardized Mission Control and CI on Node.js `26` and npm `11` (`.nvmrc`, `toolchain-pins.yaml`, `mission-control/package.json` `engines.node`, `scripts/setup-dev.sh`, and documentation) and migrated `mission-control/Dockerfile` from `node:22-alpine3.23` to `node:26-trixie-slim` with a Node `fetch` healthcheck.
+- Upgraded Mission Control major dependencies (`@xyflow/react` `13.0.3`, `vitest` `5.1.2`, `typescript` `7.0.2`, `js-yaml` `5.5.0`, `@playwright/test` `1.65.2` / Chromium `1255`, `@types/node` `26.6.11`) and migrated Mission Control linting from ESLint to `oxlint` (`1.96.0`).
+
 ### Added
 
 - Shared Foundation runtime contracts: immutable run admissions, append-only
@@ -34,8 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resolved Mission Control npm advisories (updating Next.js to `16.5.0` and
   catching up React `19.3.1` and runtime/UI minor/patch packages with zero
   reported `npm audit` vulnerabilities).
-- Locked Python dependencies for `daemon/` and `agent/` with `uv.lock` (keeping
-  `wasmtime` pinned to `48.x` per `toolchain-pins.yaml`).
+- Locked Python dependencies for `daemon/` and `agent/` with `uv.lock` (with
+  `wasmtime` pinned per `toolchain-pins.yaml`).
 - Pinned all four Dockerfiles (`daemon`, `agent`, `mission-control`, `litellm`)
   to multi-arch SHA-256 base image digests with build-time OS security
   upgrades and non-root execution in `agent/` and `mission-control/`.

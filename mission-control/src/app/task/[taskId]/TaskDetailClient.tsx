@@ -270,7 +270,7 @@ export function TaskDetailClient({ taskId }: { taskId: string }) {
           isPaused={streamData.isPaused}
           controls={capability?.features.controls ?? []}
         />
-        {tabs.length > 0 ? <nav className="task-tabs" role="tablist" aria-label="Task detail views">
+        {tabs.length > 0 ? <div className="task-tabs" role="tablist" aria-label="Task detail views">
           {tabs.map((tab, index) => (
             <button
               key={tab.label}
@@ -300,7 +300,7 @@ export function TaskDetailClient({ taskId }: { taskId: string }) {
               {tab.label}
             </button>
           ))}
-        </nav> : null}
+        </div> : null}
         <div
           id="task-tab-panel"
           className="task-content"

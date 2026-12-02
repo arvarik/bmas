@@ -214,6 +214,7 @@ export default function Telemetry() {
   const [failure, setFailure] = useState<RequestFailure | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [hubStatus, setHubStatus] = useState<string | null>(null);
+  const [capturedAt, setCapturedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchTelemetry = useCallback(async () => {
@@ -233,6 +234,7 @@ export default function Telemetry() {
       setHubStatus(data.hub_status ?? null);
       setNote(data.note ?? null);
       setSystems(data.systems ?? []);
+      setCapturedAt(new Date().toISOString());
       setFailure(null);
     } catch (reason) {
       setFailure(failureFromReason(reason, "Beszel is unreachable"));
@@ -289,7 +291,7 @@ export default function Telemetry() {
               component: "Infrastructure telemetry",
               state: hubStatus,
               detail: note,
-              captured_at: new Date().toISOString(),
+              captured_at: capturedAt,
             }, null, 2)}
             onRetry={fetchTelemetry}
           />

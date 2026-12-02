@@ -193,8 +193,11 @@ export function LandingPageClient({
             setDragActive(false);
             acceptAttachments(Array.from(event.dataTransfer.files));
           }}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) textareaRef.current?.focus();
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) {
+              event.preventDefault();
+              textareaRef.current?.focus();
+            }
           }}
         >
           {dragActive ? <div className="composer__drop" aria-hidden="true">Drop files to attach</div> : null}

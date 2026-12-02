@@ -14,21 +14,20 @@ components:
     resolve: ["python3", "--version"]
   node:
     required: true
-    pin: "22"
+    pin: "26"
     resolve: ["node", "--version"]
   npm:
     required: true
-    # Node.js 22 bundles npm 10 on the release worker; the developer
-    # toolchain resolves npm 11. Both lines are accepted explicitly.
-    pin: ["10", "11"]
+    # Node.js 26 bundles npm 11.
+    pin: "11"
     resolve: ["npm", "--version"]
   playwright:
     required: true
-    pin: "1.62"
+    pin: "1.65"
     resolve: ["node-package", "mission-control", "@playwright/test"]
   chromium:
     required: true
-    pin: "1234"
+    pin: "1255"
     resolve: ["playwright-browser", "chromium"]
   redis:
     required: true
@@ -46,7 +45,7 @@ components:
     # executes scorer components through it, so the pin resolves the
     # installed Python distribution instead of a separate binary.
     required: true
-    pin: "48"
+    pin: "51"
     resolve: ["python-distribution", "wasmtime"]
   numpy:
     # The vectorized frozen-analysis engine. The reference engine
