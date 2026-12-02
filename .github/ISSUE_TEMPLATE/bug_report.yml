@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in Stigmergic (bmas) does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue. Search existing [issues](https://github.com/arvarik/bmas/issues?q=is%3Aissue) first to see if it is already tracked.
+
+        **Do not report security vulnerabilities here.** Follow the [security policy](https://github.com/arvarik/bmas/security/advisories/new) to report them privately.
+
+        Strip `.env` secrets, API keys, and tokens before pasting logs or configuration snippets.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe what you observed and include relevant log lines or screenshots.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `./scripts/bmas init --provider gemini`
+        2. Start the stack with `./scripts/bmas up`
+        3. Submit a task or benchmark run
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Release tag (for example `v0.2.0`) or `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How you run bMAS
+      options:
+        - Docker Compose starter (`docker-compose.yml`)
+        - Development Compose (`docker-compose.dev.yml`)
+        - Local virtual environment (`.venv`) + Node.js
+        - External Hermes execution node
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Daemon (`daemon/`)
+        - Execution Agent / Hermes (`agent/`)
+        - Mission Control (`mission-control/`)
+        - LiteLLM Gateway (`litellm/`)
+        - Redis (`redis/`)
+        - Benchmarking / Evaluation
+        - CLI Scripts / Test Manifest (`scripts/`)
+        - Documentation (`docs/`)
+    validations:
+      required: true
