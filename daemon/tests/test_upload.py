@@ -149,6 +149,29 @@ class TestUploadValidation:
         )
         assert response.status_code == 404
 
+    @pytest.mark.parametrize("bad_task_id", ["..", "../evil", "task/sub", "task\\sub", "task.dot"])
+    def test_upload_rejects_traversal_task_id(self, client, tmp_path, bad_task_id):
+        """Malformed or traversal task_id is rejected before touching disk."""
+        from io import BytesIO
+        from urllib.parse import quote
+
+        from fastapi import UploadFile
+
+        import routes.files as rf
+
+        encoded = quote(bad_task_id, safe="")
+        response = client.post(
+            f"/tasks/{encoded}/files",
+            files={"file": ("test.txt", b"hello", "text/plain")},
+        )
+        assert response.status_code in (400, 404)
+
+        upload = UploadFile(filename="test.txt", file=BytesIO(b"hello"))
+        with pytest.raises(rf.FileUploadError) as raised:
+            asyncio.run(rf.store_task_file(bad_task_id, upload, announce=False))
+        assert raised.value.status_code == 400
+        assert not (tmp_path / "evil").exists()
+
     def test_list_files(self, client, task_id):
         """List files after upload."""
         # Upload a file first

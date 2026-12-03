@@ -19,7 +19,7 @@ afterEach(() => {
 describe("Mission Control request authentication", () => {
   it("leaves only health, Next.js assets, and the public browser files outside authentication", () => {
     expect(config.matcher).toHaveLength(1);
-    const pattern = new RegExp(`^${config.matcher[0].replace(/^\//, "/")}$`);
+    const pattern = new RegExp(`^${config.matcher[0]}$`);
     for (const publicPath of ["/sw.js", "/manifest.webmanifest", "/robots.txt", "/favicon.ico", "/icon.png", "/apple-icon.png", "/ant-head.png", "/api/health", "/_next/static/chunks/main.js"]) {
       expect(pattern.test(publicPath), publicPath).toBe(false);
     }

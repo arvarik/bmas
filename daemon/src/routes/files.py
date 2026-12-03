@@ -37,6 +37,8 @@ from file_utils import (
     get_mime_type,
     read_extracted_text,
     sanitize_filename,
+    validate_path_traversal,
+    validate_task_id,
 )
 
 logger = logging.getLogger("bmas.files")
@@ -100,6 +102,11 @@ async def store_task_file(
     announce: bool,
 ) -> dict:
     """Validate and store one task file without route-specific authentication."""
+    try:
+        validate_task_id(task_id)
+    except ValueError as exc:
+        raise FileUploadError("Invalid task_id", status_code=400) from exc
+
     if not STORAGE_ENABLED:
         raise FileUploadError(
             "Storage is not enabled. Set storage.enabled: true in bmas.yaml",
@@ -140,19 +147,27 @@ async def store_task_file(
     mime = get_mime_type(safe_name)
 
     # Store on disk: {user_media_dir}/{task_id}/{filename}
-    task_dir = os.path.join(STORAGE_USER_MEDIA_DIR, task_id)
+    real_media_root = os.path.realpath(STORAGE_USER_MEDIA_DIR)
+    os.makedirs(real_media_root, exist_ok=True)
+    root_prefix = real_media_root.rstrip(os.sep) + os.sep
+    try:
+        task_dir = os.path.realpath(validate_path_traversal(task_id, real_media_root))
+    except ValueError as exc:
+        raise FileUploadError("Invalid task_id", status_code=400) from exc
+    if not task_dir.startswith(root_prefix):
+        raise FileUploadError("Invalid task_id", status_code=400)
     os.makedirs(task_dir, exist_ok=True)
-    stored_path = os.path.join(task_dir, safe_name)
+    stored_path = validate_path_traversal(safe_name, task_dir)
 
     # Keep every database row on its own immutable path.
     if os.path.exists(stored_path):
         base, file_ext = os.path.splitext(safe_name)
         safe_name = f"{base}-{sha256[:8]}{file_ext}"
-        stored_path = os.path.join(task_dir, safe_name)
+        stored_path = validate_path_traversal(safe_name, task_dir)
         suffix = 2
         while os.path.exists(stored_path):
             safe_name = f"{base}-{sha256[:8]}-{suffix}{file_ext}"
-            stored_path = os.path.join(task_dir, safe_name)
+            stored_path = validate_path_traversal(safe_name, task_dir)
             suffix += 1
 
     # Extract text
@@ -165,7 +180,11 @@ async def store_task_file(
 
     # Save the file and sidecar before the database row becomes visible.
     file_id = f"f-{str(uuid.uuid4())[:8]}"
-    text_path = stored_path + ".extracted.txt" if extracted_text else None
+    text_path = (
+        validate_path_traversal(f"{safe_name}.extracted.txt", task_dir)
+        if extracted_text
+        else None
+    )
     try:
         with open(stored_path, "xb") as stored_file:
             stored_file.write(content)

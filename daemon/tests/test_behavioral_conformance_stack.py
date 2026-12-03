@@ -83,10 +83,11 @@ def _executor(stack: dict, key: RuntimeKey) -> behavior.StackExecutor:
     def restart() -> None:
         _controller("restart", "--env-file", str(stack["env_file"]))
 
+    credentials = json.loads(Path(stack["state"]["credentials_path"]).read_text())
     return behavior.StackExecutor(
         runtime_key=key,
         daemon_url=stack["state"]["urls"]["daemon"],
-        operator_key=stack["state"]["api_key"],
+        operator_key=credentials["api_key"],
         restart=restart,
     )
 

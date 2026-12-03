@@ -1,12 +1,15 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 const DASHBOARD_KEY_HEADER = "x-bmas-dashboard-key";
 const OPERATOR_ID_HEADER = "x-bmas-operator-id";
 
 function keysMatch(actual: string, expected: string): boolean {
-  const actualDigest = createHash("sha256").update(actual).digest();
-  const expectedDigest = createHash("sha256").update(expected).digest();
+  // Per-comparison random HMAC key keeps constant-time comparison fixed-length
+  // without applying a bare cryptographic hash directly to credential strings.
+  const comparisonKey = randomBytes(32);
+  const actualDigest = createHmac("sha256", comparisonKey).update(actual).digest();
+  const expectedDigest = createHmac("sha256", comparisonKey).update(expected).digest();
   return timingSafeEqual(actualDigest, expectedDigest);
 }
 

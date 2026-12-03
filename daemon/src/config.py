@@ -17,6 +17,7 @@ in main.py. All FATAL messages go to stderr for container log capture.
 
 import os
 import sys
+import urllib.parse
 from typing import Any
 
 import yaml
@@ -169,10 +170,18 @@ BMAS_API_KEY = os.getenv("BMAS_API_KEY", "")
 
 # ── Derived URLs ─────────────────────────────────────────────────────
 
-REDIS_URL = os.getenv(
-    "BMAS_REDIS_URL",
-    f"redis://:{REDIS_PASSWORD}@{CP_HOST}:{CP_PORTS['redis']}/0",
-)
+_redis_url_override = os.getenv("BMAS_REDIS_URL")
+if _redis_url_override:
+    REDIS_URL = _redis_url_override
+    _redis_parts = urllib.parse.urlsplit(_redis_url_override)
+    _redis_scheme = _redis_parts.scheme or "redis"
+    _redis_host = _redis_parts.hostname or CP_HOST
+    _redis_port = f":{_redis_parts.port}" if _redis_parts.port is not None else ""
+    _redis_path = _redis_parts.path or ""
+    _REDIS_DISPLAY_TARGET = f"{_redis_scheme}://{_redis_host}{_redis_port}{_redis_path}"
+else:
+    REDIS_URL = f"redis://:{REDIS_PASSWORD}@{CP_HOST}:{CP_PORTS['redis']}/0"
+    _REDIS_DISPLAY_TARGET = f"{CP_HOST}:{CP_PORTS['redis']}/0"
 LITELLM_URL = os.getenv(
     "BMAS_LITELLM_URL",
     f"http://{CP_HOST}:{CP_PORTS['litellm']}/v1",
@@ -779,7 +788,7 @@ if _inference_nodes:
 print("┌─────────────────────────────────────────────┐", file=sys.stderr)
 print(f"│  ✅ {PROJECT_NAME} — Configuration OK        ", file=sys.stderr)
 print("└─────────────────────────────────────────────┘", file=sys.stderr)
-print(f"  Redis:    {REDIS_URL.rsplit('@', 1)[-1]}", file=sys.stderr)
+print(f"  Redis:    {_REDIS_DISPLAY_TARGET}", file=sys.stderr)
 print(f"  LiteLLM:  {LITELLM_URL}", file=sys.stderr)
 print(f"  Triage:   {'enabled' if TRIAGE_ENABLED else 'disabled'} (backend={TRIAGE_BACKEND}, model={TRIAGE_MODEL})", file=sys.stderr)
 print(f"  Agents:   {', '.join(AGENT_ENDPOINTS.keys()) or 'none'}", file=sys.stderr)

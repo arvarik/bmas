@@ -1,6 +1,7 @@
 # /opt/bmas/daemon/src/routes/tasks.py
 """Task REST endpoints — list, detail, debate, cost, logs, config probe."""
 
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, Request
@@ -17,6 +18,8 @@ from config import (
     STORAGE_MAX_TASK_OUTPUT_MB,
     STORAGE_MAX_UPLOAD_MB,
 )
+
+logger = logging.getLogger("bmas.tasks")
 
 router = APIRouter()
 
@@ -216,9 +219,10 @@ async def get_task_board(task_id: str):
     try:
         entries = await db.get_board_entries(task_id)
         meta = await db.get_board_meta(task_id)
-    except Exception as exc:
+    except Exception:
+        logger.exception("Failed to read board snapshot from SQLite for %s", task_id)
         return JSONResponse(
-            {"error": "Failed to read board snapshot", "detail": str(exc)},
+            {"error": "Failed to read board snapshot"},
             status_code=503,
         )
 
@@ -241,9 +245,10 @@ async def get_task_board(task_id: str):
         from app import app
 
         return await app.state.orchestrator.bb.get_board_snapshot(task_id)
-    except Exception as exc:
+    except Exception:
+        logger.exception("Failed to read board snapshot from Redis fallback for %s", task_id)
         return JSONResponse(
-            {"error": "Failed to read board snapshot", "detail": str(exc)},
+            {"error": "Failed to read board snapshot"},
             status_code=503,
         )
 

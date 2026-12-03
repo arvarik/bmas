@@ -97,3 +97,57 @@ class TestValidateTaskId:
     def test_unicode_rejected(self):
         """Unicode characters outside ASCII alphanumeric range are rejected."""
         assert _validate_task_id("tâsk-id") is False
+
+
+class TestEventCursorErrors:
+    """SSE cursor validation returns fixed client messages without exception leaks."""
+
+    def test_system_events_rejects_invalid_last_event_id(self, monkeypatch):
+        import asyncio
+        import json
+        from types import SimpleNamespace
+
+        import routes.events as events_route
+
+        monkeypatch.setitem(
+            sys.modules,
+            "app",
+            SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace())),
+        )
+
+        def raise_value_error(_request):
+            raise ValueError("internal trace detail")
+
+        monkeypatch.setattr(events_route, "_last_event_id", raise_value_error)
+        req = SimpleNamespace(headers={"last-event-id": "bad"})
+        resp = asyncio.run(events_route.system_events(req))
+        assert resp.status_code == 400
+        body = json.loads(resp.body)
+        assert body == {"error": "Last-Event-ID must be a non-negative integer"}
+        assert "internal trace detail" not in resp.body.decode("utf-8")
+
+    def test_task_events_rejects_invalid_last_event_id(self, monkeypatch):
+        import asyncio
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+
+        import routes.events as events_route
+
+        monkeypatch.setitem(
+            sys.modules,
+            "app",
+            SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace())),
+        )
+        monkeypatch.setattr(events_route.db, "get_task", AsyncMock(return_value={"id": "task-1", "status": "running"}))
+
+        def raise_value_error(_request):
+            raise ValueError("internal trace detail")
+
+        monkeypatch.setattr(events_route, "_last_event_id", raise_value_error)
+        req = SimpleNamespace(headers={"last-event-id": "bad"})
+        resp = asyncio.run(events_route.task_events("task-1", req))
+        assert resp.status_code == 400
+        body = json.loads(resp.body)
+        assert body == {"error": "Last-Event-ID must be a non-negative integer"}
+        assert "internal trace detail" not in resp.body.decode("utf-8")

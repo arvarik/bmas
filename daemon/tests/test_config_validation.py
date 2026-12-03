@@ -472,3 +472,23 @@ class TestConsensusStrategyValues:
         )
         assert r.returncode != 0
         assert "researcher" in r.stderr
+
+
+class TestRedisLoggingRedaction:
+    """Startup banner never leaks Redis credentials to stderr."""
+
+    def test_redis_password_not_logged_to_stderr(self):
+        secret = "super-secret-redis-password-123"
+        r = _run_config_probe(env_override={"REDIS_PASSWORD": secret})
+        assert r.returncode == 0, r.stderr
+        assert "Redis:" in r.stderr
+        assert secret not in r.stderr
+
+    def test_redis_url_override_password_not_logged_to_stderr(self):
+        secret = "url-override-secret-456"
+        r = _run_config_probe(
+            env_override={"BMAS_REDIS_URL": f"redis://default:{secret}@redis.internal:6380/2"}
+        )
+        assert r.returncode == 0, r.stderr
+        assert "redis://redis.internal:6380/2" in r.stderr
+        assert secret not in r.stderr

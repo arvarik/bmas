@@ -51,3 +51,26 @@ async def test_board_route_returns_not_found_before_projection_read(monkeypatch)
 
     assert response.status_code == 404
     get_entries.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_board_route_hides_internal_exception_details(monkeypatch):
+    import json
+
+    monkeypatch.setattr(
+        tasks_route.db,
+        "get_task",
+        AsyncMock(return_value={"id": "task-board", "status": "running"}),
+    )
+    monkeypatch.setattr(
+        tasks_route.db,
+        "get_board_entries",
+        AsyncMock(side_effect=RuntimeError("sqlite internal path /var/lib/secret.db")),
+    )
+
+    response = await tasks_route.get_task_board("task-board")
+
+    assert response.status_code == 503
+    payload = json.loads(response.body)
+    assert payload == {"error": "Failed to read board snapshot"}
+    assert "sqlite" not in response.body.decode("utf-8")
