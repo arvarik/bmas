@@ -6,7 +6,7 @@
 # from bmas.yaml, then launches the proxy.
 # ─────────────────────────────────────────────────────────────────────
 
-FROM ghcr.io/berriai/litellm:v1.108.23@sha256:d770eb46b377f417c8de10b8ae33c82a86fe193fa639f3b7010588f4c37d068b
+FROM ghcr.io/berriai/litellm:1.112.1@sha256:2a7674629d3fe9307c7906a2d72488de6a875e27228fbe0332756753ec4d24b2
 
 RUN apk upgrade --no-cache
 
