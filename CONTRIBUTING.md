@@ -80,9 +80,9 @@ python3 scripts/run-test-manifest.py --group mission-control.tests
 ### Repository Invariants
 
 - **Test manifest parity**: `scripts/validate-test-manifest.py` verifies that
-  `.github/workflows/ci.yml` partitions (`ci.daemon`, `ci.agent`,
-  `ci.evaluation`, `ci.mission-control`) cover the exact same `active_required`
-  groups as the local `complete` profile.
+  `.github/workflows/ci.yml` partitions (`ci.daemon-core`, `ci.daemon-runtime`,
+  `ci.daemon-stack`, `ci.agent`, `ci.evaluation`, `ci.mission-control`) cover
+  the exact same `active_required` groups as the local `complete` profile.
 - **Version-free source naming**: `scripts/check-source-naming.py` rejects new
   version tokens (`v1`, `v2`) and numeric version suffixes in source
   identifiers, comments, YAML/JSON keys, and filenames. Store contract versions
@@ -107,7 +107,8 @@ python3 scripts/run-test-manifest.py --group mission-control.tests
 4. Confirm `./scripts/bmas docs-check` and the relevant test-manifest groups (or
    `./scripts/bmas test`) pass locally.
 5. Open the pull request using the repository template and wait for all required
-   checks (`Daemon — tests + type-check + lint`, `Agent — tests`,
+   checks (`Daemon — core & contracts`, `Daemon — runtime & invariants`,
+   `Daemon — conformance & stack`, `Agent — tests`,
    `Evaluation harness — tests`, `Mission Control — lint + type-check + build`,
    Docker scans, workflow lint, and CodeQL) to turn green.
 

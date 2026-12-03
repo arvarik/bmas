@@ -1201,11 +1201,11 @@ groups:
   - id: mission-control.browser-install
     state: active_required
     owner: mission-control
-    purpose: Install the exact pinned Playwright Chromium browser.
-    argv: ["npx", "playwright", "install", "--with-deps", "chromium"]
+    purpose: Install the exact pinned Playwright Chromium browser and missing Linux dependencies.
+    argv: ["python3", "../scripts/ensure-playwright.py"]
     working_directory: mission-control
     timeout_seconds: 900
-    tools: [node, npm, playwright]
+    tools: [python, node, npm, playwright]
     depends_on: [mission-control.install]
 
   - id: mission-control.toolchain-pins
@@ -1352,8 +1352,8 @@ profiles:
     selector:
       states: [active_required]
 
-  - id: ci.daemon
-    description: Continuous integration partition for daemon and repository checks.
+  - id: ci.daemon-core
+    description: Continuous integration partition for repository contracts, lint, type-check, and daemon core suite.
     selector:
       groups:
         - manifest.validate
@@ -1369,6 +1369,11 @@ profiles:
         - daemon.lint
         - daemon.typecheck
         - daemon.tests
+
+  - id: ci.daemon-runtime
+    description: Continuous integration partition for daemon runtime, budget, evaluation, and contract suites.
+    selector:
+      groups:
         - daemon.runtime-routing
         - daemon.run-admission-recovery
         - daemon.terminal-outcome
@@ -1394,12 +1399,6 @@ profiles:
         - daemon.privacy-boundary
         - daemon.security-matrix
         - daemon.recovery-center
-        - daemon.cross-runtime-conformance
-        - daemon.behavioral-conformance
-        - daemon.behavioral-conformance-stack
-        - daemon.classic-native-column
-        - daemon.classic-cleaner-slice
-        - daemon.classic-strict-budgets
         - daemon.classic-policy-parity
         - daemon.classic-spec-compiler
         - daemon.classic-spec-routes
@@ -1407,11 +1406,6 @@ profiles:
         - daemon.classic-local-effects
         - daemon.classic-prompt-memory
         - daemon.classic-journal-projection
-        - daemon.populated-migration
-        - daemon.release-gates
-        - daemon.complete-stack-journey
-        - daemon.foundation-process-journey
-        - daemon.foundation-release-gate
         - daemon.benchmark-statistical-oracle
         - daemon.benchmark-schedule-fairness
         - daemon.benchmark-resource-ledger
@@ -1428,6 +1422,22 @@ profiles:
         - daemon.evaluation-consolidation
         - daemon.hardening-faults
         - daemon.performance-contract-smoke
+
+  - id: ci.daemon-stack
+    description: Continuous integration partition for stack-backed conformance, migration, and release-gate suites.
+    selector:
+      groups:
+        - daemon.cross-runtime-conformance
+        - daemon.behavioral-conformance
+        - daemon.behavioral-conformance-stack
+        - daemon.classic-native-column
+        - daemon.classic-cleaner-slice
+        - daemon.classic-strict-budgets
+        - daemon.populated-migration
+        - daemon.release-gates
+        - daemon.complete-stack-journey
+        - daemon.foundation-process-journey
+        - daemon.foundation-release-gate
 
   - id: ci.agent
     description: Continuous integration partition for agent checks.

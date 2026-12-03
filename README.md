@@ -88,7 +88,7 @@ The `Makefile` provides matching targets, such as `make up` and `make test`.
 
 ## Verification
 
-The file `test-manifest.yaml` is the one authority for every required check. It declares 84 required groups with their tools, timeouts, and artifacts. The `complete` profile runs every group. The `ci.daemon`, `ci.agent`, `ci.evaluation`, and `ci.mission-control` profiles partition the same set for continuous integration.
+The file `test-manifest.yaml` is the one authority for every required check. It declares 84 required groups with their tools, timeouts, and artifacts. The `complete` profile runs every group. The `ci.daemon-core`, `ci.daemon-runtime`, `ci.daemon-stack`, `ci.agent`, `ci.evaluation`, and `ci.mission-control` profiles partition the same set for continuous integration.
 
 | Command | Result |
 |:---|:---|
