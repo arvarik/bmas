@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   upgrades and non-root execution in `agent/` and `mission-control/`.
 - Pinned all GitHub Actions workflows to 40-character commit SHAs with
   least-privilege `contents: read` permissions and `persist-credentials: false`.
+- Hardened request validation, path containment, error sanitization, credential
+  redaction, and lockfile-pinned dev setup across Mission Control, the daemon,
+  the execution agent, and the test-stack controller (`scripts/test-stack.py`,
+  `scripts/setup-dev.sh`).
 
 ## [0.2.0] - 2026-06-29
 

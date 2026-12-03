@@ -2093,15 +2093,36 @@ async def _stage_attachments(
                 logger.warning(f"[{request_id}] Error staging file {fid}: {e}")
 
 
-_SAFE_TASK_DIR = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
+_SAFE_TASK_DIR = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+_HASHED_TASK_DIR = re.compile(r"^task-[0-9a-f]{16}$")
+
+
+def _resolve_task_workspace(task_id: str) -> Path:
+    """Return the verified per-task workspace directory under OUTPUTS_ROOT."""
+    if _SAFE_TASK_DIR.fullmatch(task_id):
+        dir_name = task_id
+    else:
+        digest = hashlib.sha256(task_id.encode("utf-8")).hexdigest()[:16]
+        dir_name = f"task-{digest}"
+        if not _HASHED_TASK_DIR.fullmatch(dir_name):
+            raise ValueError("Invalid hashed task directory name")
+    real_root = os.path.realpath(OUTPUTS_ROOT)
+    root_prefix = real_root.rstrip(os.sep) + os.sep
+    real_task_dir = os.path.realpath(os.path.join(real_root, dir_name))
+    if not real_task_dir.startswith(root_prefix):
+        raise ValueError(f"Task directory escapes OUTPUTS_ROOT: {real_task_dir}")
+    return Path(real_task_dir)
 
 
 def _task_outputs_dir(task_id: str) -> Path:
     """Return this node's outputs directory for one task and create it."""
-    name = task_id if _SAFE_TASK_DIR.match(task_id) and ".." not in task_id else (
-        "task-" + hashlib.sha256(task_id.encode("utf-8")).hexdigest()[:16]
-    )
-    outputs_dir = OUTPUTS_ROOT / name / "outputs"
+    real_root = os.path.realpath(OUTPUTS_ROOT)
+    root_prefix = real_root.rstrip(os.sep) + os.sep
+    task_dir = _resolve_task_workspace(task_id)
+    real_outputs = os.path.realpath(os.path.join(str(task_dir), "outputs"))
+    if not real_outputs.startswith(root_prefix):
+        raise ValueError(f"Task outputs directory escapes OUTPUTS_ROOT: {real_outputs}")
+    outputs_dir = Path(real_outputs)
     outputs_dir.mkdir(mode=0o750, parents=True, exist_ok=True)
     return outputs_dir
 
@@ -3446,9 +3467,12 @@ async def cancel_task_activations(task_id: str, request: Request):
             ))
     # A cancelled task keeps nothing on this node.
     try:
-        task_dir = _task_outputs_dir(task_id).parent
-        shutil.rmtree(task_dir, ignore_errors=True)
-    except OSError:
+        real_root = os.path.realpath(OUTPUTS_ROOT)
+        root_prefix = real_root.rstrip(os.sep) + os.sep
+        task_dir = os.path.realpath(_resolve_task_workspace(task_id))
+        if task_dir.startswith(root_prefix) and os.path.isdir(task_dir):
+            shutil.rmtree(task_dir, ignore_errors=True)
+    except (OSError, ValueError):
         pass
     return {
         "task_id": task_id,

@@ -18,6 +18,10 @@ command -v npm >/dev/null 2>&1 || {
   echo "ERROR: Install npm." >&2
   exit 1
 }
+command -v uv >/dev/null 2>&1 || {
+  echo "ERROR: Install uv." >&2
+  exit 1
+}
 
 python_version="$($PYTHON_COMMAND -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
 [[ "$python_version" == "3.13" ]] || {
@@ -31,9 +35,7 @@ node_major="$(node -p 'process.versions.node.split(".")[0]')"
   exit 1
 }
 
-"$PYTHON_COMMAND" -m venv .venv
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r requirements-dev.txt
+UV_PROJECT_ENVIRONMENT="$REPO_ROOT/.venv" uv sync --project daemon --locked --python "$PYTHON_COMMAND"
 npm ci --prefix mission-control
 
 echo "PASS: The development environment is ready."

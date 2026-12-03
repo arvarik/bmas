@@ -103,8 +103,9 @@ async def ingest_artifact(
     # Auth: require node key
     try:
         _require_node_key(request)
-    except ValueError as e:
-        return JSONResponse({"error": str(e)}, status_code=401)
+    except ValueError:
+        logger.warning("Artifact ingest rejected: invalid or missing bearer token")
+        return JSONResponse({"error": "Invalid or missing bearer token"}, status_code=401)
 
     # Verify task exists
     task = await db.get_task(task_id)
@@ -132,8 +133,9 @@ async def ingest_artifact(
     # Get or create the output directory
     try:
         output_dir = await _ensure_task_output_dir(task_id)
-    except ValueError as e:
-        return JSONResponse({"error": str(e)}, status_code=404)
+    except ValueError:
+        logger.warning("Artifact ingest output directory lookup failed for %s", task_id)
+        return JSONResponse({"error": "Task not found"}, status_code=404)
 
     # Validate the path stays within the output directory
     try:
@@ -141,7 +143,7 @@ async def ingest_artifact(
     except ValueError as e:
         logger.warning(f"Path traversal rejected for {task_id}: {rel_path} — {e}")
         return JSONResponse(
-            {"error": f"Path rejected: {e}"},
+            {"error": "Path rejected: invalid relative artifact path"},
             status_code=422,
         )
 
@@ -194,8 +196,14 @@ async def ingest_artifact(
                 output_dir,
             )
         except ValueError as exc:
+            logger.warning(
+                "Archive path rejected for %s: %s — %s",
+                task_id,
+                archive_rel_path,
+                exc,
+            )
             return JSONResponse(
-                {"error": f"Archive path rejected: {exc}"},
+                {"error": "Archive path rejected: invalid relative artifact path"},
                 status_code=422,
             )
 

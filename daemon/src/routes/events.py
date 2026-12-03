@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 from contextlib import suppress
@@ -17,6 +18,8 @@ from core.event_delivery import ensure_terminal_event, task_stream
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable
+
+logger = logging.getLogger("bmas.events")
 
 router = APIRouter()
 
@@ -222,8 +225,12 @@ async def system_events(request: Request):
 
     try:
         cursor = _last_event_id(request)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+    except ValueError:
+        logger.warning("Rejected invalid Last-Event-ID header on system stream")
+        return JSONResponse(
+            {"error": "Last-Event-ID must be a non-negative integer"},
+            status_code=400,
+        )
     gap = await _cursor_gap_response("system", cursor)
     if gap:
         return gap
@@ -267,8 +274,12 @@ async def task_events(task_id: str, request: Request):
         return JSONResponse({"error": "Task not found"}, status_code=404)
     try:
         cursor = _last_event_id(request)
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+    except ValueError:
+        logger.warning("Rejected invalid Last-Event-ID header on task stream %s", task_id)
+        return JSONResponse(
+            {"error": "Last-Event-ID must be a non-negative integer"},
+            status_code=400,
+        )
 
     redis_client = app.state.orchestrator.bb.redis
     if task["status"] in {"completed", "failed"}:

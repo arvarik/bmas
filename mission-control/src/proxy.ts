@@ -1,13 +1,27 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 const DASHBOARD_KEY_HEADER = "x-bmas-dashboard-key";
 const OPERATOR_ID_HEADER = "x-bmas-operator-id";
 
 function keysMatch(actual: string, expected: string): boolean {
-  const actualDigest = createHash("sha256").update(actual).digest();
-  const expectedDigest = createHash("sha256").update(expected).digest();
-  return timingSafeEqual(actualDigest, expectedDigest);
+  // Compare fixed-size padded UTF-8 buffers with timingSafeEqual so arbitrary-length
+  // inputs never throw or leak expected key length via early exit.
+  const actualBytes = Buffer.from(actual, "utf8");
+  const expectedBytes = Buffer.from(expected, "utf8");
+  const compareLen = Math.max(expectedBytes.length, 64);
+  const expectedPadded = Buffer.alloc(compareLen);
+  expectedBytes.copy(expectedPadded);
+  if (actualBytes.length > compareLen) {
+    timingSafeEqual(expectedPadded, expectedPadded);
+    return false;
+  }
+  const actualPadded = Buffer.alloc(compareLen);
+  actualBytes.copy(actualPadded);
+  return (
+    timingSafeEqual(actualPadded, expectedPadded) &&
+    actualBytes.length === expectedBytes.length
+  );
 }
 
 function basicCredentials(authorization: string): { username: string; password: string } | null {

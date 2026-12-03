@@ -14,6 +14,17 @@ type HitlAction =
 
 type ApprovalChoice = "once" | "session" | "always" | "deny";
 const APPROVAL_CHOICES = new Set<ApprovalChoice>(["once", "session", "always", "deny"]);
+const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+const ACTION_ENDPOINTS = new Map<HitlAction, string>([
+  ["pause", "pause"],
+  ["resume", "resume"],
+  ["abort", "abort"],
+  ["inject-hint", "directive"],
+  ["boost", "steer"],
+  ["retract", "steer"],
+  ["approval", "approval"],
+  ["run-steer", "run-steer"],
+]);
 
 interface HitlPayload {
   action: HitlAction;
@@ -56,17 +67,26 @@ export async function GET(request: Request): Promise<NextResponse> {
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     const body = (await request.json()) as HitlPayload;
-    if (!body.action || !body.task_id) {
+    if (
+      typeof body.action !== "string" ||
+      typeof body.task_id !== "string" ||
+      !body.action ||
+      !body.task_id
+    ) {
       return NextResponse.json(
         { error: "The action and task_id fields are required" },
         { status: 400 },
       );
     }
-    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(body.task_id)) {
+    const taskId = body.task_id;
+    if (!SAFE_ID_PATTERN.test(taskId)) {
       return NextResponse.json({ error: "Invalid task_id" }, { status: 400 });
     }
+    const endpoint = ACTION_ENDPOINTS.get(body.action as HitlAction);
+    if (!endpoint) {
+      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+    }
 
-    let endpoint: string = body.action;
     let payload: Record<string, string> | undefined;
     if (body.action === "inject-hint") {
       if (!body.hint_text?.trim()) {
@@ -75,18 +95,16 @@ export async function POST(request: Request): Promise<NextResponse> {
           { status: 400 },
         );
       }
-      endpoint = "directive";
       payload = { body: body.hint_text.trim() };
     } else if (body.action === "abort") {
       payload = { reason: body.reason ?? "operator_request" };
     } else if (body.action === "boost" || body.action === "retract") {
-      if (!body.entry_id || !/^[a-zA-Z0-9_-]{1,64}$/.test(body.entry_id)) {
+      if (!body.entry_id || !SAFE_ID_PATTERN.test(body.entry_id)) {
         return NextResponse.json(
           { error: `${body.action} requires entry_id` },
           { status: 400 },
         );
       }
-      endpoint = "steer";
       payload = { action: body.action, entry_id: body.entry_id };
     } else if (body.action === "approval") {
       if (!body.run_id || !body.choice || !APPROVAL_CHOICES.has(body.choice)) {
@@ -114,12 +132,21 @@ export async function POST(request: Request): Promise<NextResponse> {
           { status: 400 },
         );
       }
-      endpoint = "run-steer";
       payload = { run_id: body.run_id, input };
     }
 
+    const baseUrl = new URL(DAEMON_BASE_URL);
+    const basePath = baseUrl.pathname.replace(/\/+$/, "");
+    const targetUrl = new URL(
+      `${basePath}/api/tasks/${encodeURIComponent(taskId)}/${endpoint}`,
+      baseUrl,
+    );
+    if (targetUrl.origin !== baseUrl.origin) {
+      return NextResponse.json({ error: "Invalid task_id" }, { status: 400 });
+    }
+
     const upstream = await fetch(
-      `${DAEMON_BASE_URL}/api/tasks/${encodeURIComponent(body.task_id)}/${endpoint}`,
+      targetUrl.toString(),
       {
         method: "POST",
         headers: {

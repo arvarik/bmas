@@ -19,7 +19,7 @@ afterEach(() => {
 describe("Mission Control request authentication", () => {
   it("leaves only health, Next.js assets, and the public browser files outside authentication", () => {
     expect(config.matcher).toHaveLength(1);
-    const pattern = new RegExp(`^${config.matcher[0].replace(/^\//, "/")}$`);
+    const pattern = new RegExp(`^${config.matcher[0]}$`);
     for (const publicPath of ["/sw.js", "/manifest.webmanifest", "/robots.txt", "/favicon.ico", "/icon.png", "/apple-icon.png", "/ant-head.png", "/api/health", "/_next/static/chunks/main.js"]) {
       expect(pattern.test(publicPath), publicPath).toBe(false);
     }
@@ -96,6 +96,27 @@ describe("Mission Control request authentication", () => {
     );
     expect(
       proxy(request({ "X-BMAS-Dashboard-Key": "wrong-secret" })).status,
+    ).toBe(401);
+    const nullPaddedBasic = Buffer.from("operator:dashboard-secret\0").toString(
+      "base64",
+    );
+    expect(
+      proxy(request({ Authorization: `Basic ${nullPaddedBasic}` })).status,
+    ).toBe(401);
+    expect(
+      proxy(request({ "X-BMAS-Dashboard-Key": "x".repeat(256) })).status,
+    ).toBe(401);
+  });
+
+  it("supports dashboard keys longer than the minimum comparison buffer", () => {
+    const longKey = "k".repeat(96);
+    process.env.BMAS_DASHBOARD_KEY = longKey;
+
+    expect(
+      proxy(request({ "X-BMAS-Dashboard-Key": longKey })).status,
+    ).toBe(200);
+    expect(
+      proxy(request({ "X-BMAS-Dashboard-Key": `${longKey}-extra` })).status,
     ).toBe(401);
   });
 });

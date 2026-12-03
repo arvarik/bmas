@@ -1362,12 +1362,24 @@ def test_runs_api_skips_output_directory_without_ingest(monkeypatch, tmp_path):
 
 
 def test_task_outputs_dir_rejects_unsafe_task_ids(monkeypatch, tmp_path):
+    import re
+
     monkeypatch.setattr(api_server, "OUTPUTS_ROOT", tmp_path)
     safe = api_server._task_outputs_dir("task-abc_1")
     assert safe == tmp_path / "task-abc_1" / "outputs"
-    escaped = api_server._task_outputs_dir("../../etc")
-    assert escaped.parent.parent == tmp_path
-    assert escaped.parent.name.startswith("task-")
+    for unsafe_id in ("../../etc", ".", "..", "task/sub"):
+        escaped = api_server._task_outputs_dir(unsafe_id)
+        assert escaped.parent.parent == tmp_path
+        assert re.fullmatch(r"task-[0-9a-f]{16}", escaped.parent.name)
+
+    monkeypatch.setattr(api_server, "BMAS_EXECUTE_KEY", "")
+    marker = tmp_path / "keep.txt"
+    marker.write_text("keep")
+    escaped_dir = api_server._task_outputs_dir("../../etc").parent
+    assert escaped_dir.is_dir()
+    asyncio.run(api_server.cancel_task_activations("../../etc", SimpleNamespace(headers={})))
+    assert not escaped_dir.exists()
+    assert marker.is_file()
 
 
 def test_sync_artifacts_delivers_changed_files_once(monkeypatch, tmp_path):

@@ -19,6 +19,14 @@ import unicodedata
 _SAFE_CHARS = re.compile(r"[^a-zA-Z0-9._\-]")
 _COLLAPSE_DASHES = re.compile(r"-{2,}")
 _MAX_FILENAME_LEN = 200
+TASK_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+
+
+def validate_task_id(task_id: str) -> str:
+    """Validate a task identifier against the strict BMAS ID allowlist."""
+    if not TASK_ID_PATTERN.fullmatch(task_id):
+        raise ValueError("Invalid task_id: must be 1-64 alphanumeric/hyphen/underscore chars")
+    return task_id
 
 
 def sanitize_filename(name: str) -> str:

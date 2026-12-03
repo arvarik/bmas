@@ -74,4 +74,35 @@ describe("Hermes Mission Control actions", () => {
       "X-Operator-Id": "operator-a",
     }));
   });
+
+  it("rejects path traversal, SSRF task_id inputs, and unknown actions before fetching", async () => {
+    const upstreamFetch = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    vi.stubGlobal("fetch", upstreamFetch);
+
+    for (const invalidTaskId of [
+      "../other",
+      "task-1/../../admin",
+      "task-1?redirect=http://evil.test",
+      "task-1#fragment",
+      "https://evil.example/api/tasks/task-1",
+    ]) {
+      const response = await POST(new Request("http://ui/api/hitl", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "pause", task_id: invalidTaskId }),
+      }));
+
+      expect(response.status, invalidTaskId).toBe(400);
+      await expect(response.json()).resolves.toEqual({ error: "Invalid task_id" });
+    }
+
+    const badAction = await POST(new Request("http://ui/api/hitl", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "../../evil", task_id: "task-1" }),
+    }));
+    expect(badAction.status).toBe(400);
+    await expect(badAction.json()).resolves.toEqual({ error: "Invalid action" });
+    expect(upstreamFetch).not.toHaveBeenCalled();
+  });
 });

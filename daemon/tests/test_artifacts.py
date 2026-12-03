@@ -120,7 +120,9 @@ class TestArtifactIngest:
             files={"file": ("evil.txt", content, "text/plain")},
         )
         assert response.status_code == 422
-        assert "traversal" in response.json()["error"].lower() or "rejected" in response.json()["error"].lower()
+        error_msg = response.json()["error"]
+        assert "rejected" in error_msg.lower()
+        assert "/tmp" not in error_msg and "output" not in error_msg.lower()
 
     def test_absolute_path_rejected(self, client, task_id):
         """Absolute rel_path should be rejected."""

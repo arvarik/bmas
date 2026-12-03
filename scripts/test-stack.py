@@ -250,6 +250,64 @@ def _stop_pid(pid: int) -> bool:
 # ── Start ────────────────────────────────────────────────────────────
 
 
+def _clean_base_env() -> dict[str, str]:
+    base_env = {
+        key: value for key, value in os.environ.items()
+        if not key.startswith(("BMAS_", "REDIS_", "LITELLM_"))
+    }
+    base_env["PATH"] = os.environ.get("PATH", "")
+    return base_env
+
+
+def _build_service_env(
+    service: str,
+    *,
+    base_env: dict[str, str],
+    config_path: Path,
+    database_path: str,
+    root: Path,
+    urls: dict[str, str],
+    credentials: dict[str, str],
+) -> dict[str, str]:
+    if service == "daemon":
+        return {
+            **base_env,
+            "BMAS_CONFIG": str(config_path),
+            "BMAS_DB_PATH": database_path,
+            "REDIS_PASSWORD": credentials["redis_password"],
+            "LITELLM_MASTER_KEY": credentials["provider_key"],
+            # The model-backed judge reads the gateway URL from the
+            # environment, so calibration reaches the fake provider.
+            "BMAS_LITELLM_URL": f"{urls['fake_provider']}/v1",
+            "FAKE_PROVIDER_KEY": credentials["provider_key"],
+            "BMAS_NODE_KEY": credentials["node_key"],
+            "BMAS_API_KEY": credentials["api_key"],
+            "BMAS_EXECUTE_KEY": credentials["execute_key"],
+            # A crashed daemon's task lease expires quickly, so a restart
+            # resumes running tasks within seconds instead of minutes.
+            "LOCK_TTL_MS": "15000",
+            "PYTHONUNBUFFERED": "1",
+        }
+    if service == "agent":
+        return {
+            **base_env,
+            "LITELLM_URL": f"{urls['fake_provider']}/v1",
+            "LITELLM_API_KEY": credentials["provider_key"],
+            "LITELLM_MODEL": "fake-model",
+            "BMAS_EXECUTION_BACKEND": "litellm",
+            "HERMES_GATEWAY_URL": urls["fake_provider"],
+            "HERMES_GATEWAY_KEY": credentials["provider_key"],
+            "DAEMON_INGEST_URL": urls["daemon"],
+            "BMAS_NODE_KEY": credentials["node_key"],
+            "BMAS_EXECUTE_KEY": credentials["execute_key"],
+            "NODE_ID": "test-agent",
+            "BMAS_OUTPUTS_ROOT": str(root / "agent-outputs"),
+            "TRACE_SPOOL_DIR": str(root / "agent-spool"),
+            "PYTHONUNBUFFERED": "1",
+        }
+    raise StackError(f"unsupported restartable service: {service}")
+
+
 def start(env_file: Path, *, keep_on_failure: bool, mission_control: bool = True) -> dict:
     root = Path(tempfile.mkdtemp(prefix="bmas-test-stack-"))
     logs = root / "logs"
@@ -259,6 +317,7 @@ def start(env_file: Path, *, keep_on_failure: bool, mission_control: bool = True
     config_path = write_daemon_config(root, ports)
     secrets_path = root / "credentials.json"
     secrets_path.write_text(json.dumps(credentials))
+    secrets_path.chmod(0o600)
     state: dict = {
         "stack_id": root.name,
         "root": str(root),
@@ -267,7 +326,6 @@ def start(env_file: Path, *, keep_on_failure: bool, mission_control: bool = True
         "database_path": str(root / "daemon.db"),
         "log_dir": str(logs),
         "credentials_path": str(secrets_path),
-        "api_key": credentials["api_key"],
         "urls": {
             "daemon": f"http://127.0.0.1:{ports['daemon']}",
             "agent": f"http://127.0.0.1:{ports['agent']}",
@@ -278,16 +336,12 @@ def start(env_file: Path, *, keep_on_failure: bool, mission_control: bool = True
         "processes": {},
         "readiness": {},
         "started_at": time.time(),
-        # The exact command and environment of every restartable service,
+        # The non-secret launch specification of every restartable service,
         # so a restart respawns the same process over the same state.
         "launch": {},
     }
     python = sys.executable
-    base_env = {
-        key: value for key, value in os.environ.items()
-        if not key.startswith(("BMAS_", "REDIS_", "LITELLM_"))
-    }
-    base_env["PATH"] = os.environ.get("PATH", "")
+    base_env = _clean_base_env()
     try:
         redis_binary = shutil.which("redis-server")
         if redis_binary is None:
@@ -314,30 +368,21 @@ def start(env_file: Path, *, keep_on_failure: bool, mission_control: bool = True
             raise StackError("the fake provider never became ready")
         state["readiness"]["fake_provider"] = True
 
-        daemon_env = {
-            **base_env,
-            "BMAS_CONFIG": str(config_path),
-            "BMAS_DB_PATH": state["database_path"],
-            "REDIS_PASSWORD": credentials["redis_password"],
-            "LITELLM_MASTER_KEY": credentials["provider_key"],
-            # The model-backed judge reads the gateway URL from the
-            # environment, so calibration reaches the fake provider.
-            "BMAS_LITELLM_URL": f"{state['urls']['fake_provider']}/v1",
-            "FAKE_PROVIDER_KEY": credentials["provider_key"],
-            "BMAS_NODE_KEY": credentials["node_key"],
-            "BMAS_API_KEY": credentials["api_key"],
-            "BMAS_EXECUTE_KEY": credentials["execute_key"],
-            # A crashed daemon's task lease expires quickly, so a restart
-            # resumes running tasks within seconds instead of minutes.
-            "LOCK_TTL_MS": "15000",
-            "PYTHONUNBUFFERED": "1",
-        }
+        daemon_env = _build_service_env(
+            "daemon",
+            base_env=base_env,
+            config_path=config_path,
+            database_path=state["database_path"],
+            root=root,
+            urls=state["urls"],
+            credentials=credentials,
+        )
         daemon_argv = [
             python, "-m", "uvicorn", "app:app", "--host", "127.0.0.1",
             "--port", str(ports["daemon"]), "--log-level", "info",
         ]
         state["launch"]["daemon"] = {
-            "argv": daemon_argv, "cwd": str(ROOT / "daemon" / "src"), "env": daemon_env,
+            "argv": daemon_argv, "cwd": str(ROOT / "daemon" / "src"),
             "log": str(logs / "daemon.log"), "health": f"{state['urls']['daemon']}/health",
         }
         process = _spawn("daemon", daemon_argv, cwd=ROOT / "daemon" / "src",
@@ -348,28 +393,21 @@ def start(env_file: Path, *, keep_on_failure: bool, mission_control: bool = True
             raise StackError("the daemon never became healthy")
         state["readiness"]["daemon_health"] = True
 
-        agent_env = {
-            **base_env,
-            "LITELLM_URL": f"{state['urls']['fake_provider']}/v1",
-            "LITELLM_API_KEY": credentials["provider_key"],
-            "LITELLM_MODEL": "fake-model",
-            "BMAS_EXECUTION_BACKEND": "litellm",
-            "HERMES_GATEWAY_URL": state["urls"]["fake_provider"],
-            "HERMES_GATEWAY_KEY": credentials["provider_key"],
-            "DAEMON_INGEST_URL": state["urls"]["daemon"],
-            "BMAS_NODE_KEY": credentials["node_key"],
-            "BMAS_EXECUTE_KEY": credentials["execute_key"],
-            "NODE_ID": "test-agent",
-            "BMAS_OUTPUTS_ROOT": str(root / "agent-outputs"),
-            "TRACE_SPOOL_DIR": str(root / "agent-spool"),
-            "PYTHONUNBUFFERED": "1",
-        }
+        agent_env = _build_service_env(
+            "agent",
+            base_env=base_env,
+            config_path=config_path,
+            database_path=state["database_path"],
+            root=root,
+            urls=state["urls"],
+            credentials=credentials,
+        )
         agent_argv = [
             python, "-m", "uvicorn", "api_server:app", "--host", "127.0.0.1",
             "--port", str(ports["agent"]), "--log-level", "info",
         ]
         state["launch"]["agent"] = {
-            "argv": agent_argv, "cwd": str(ROOT / "agent"), "env": agent_env,
+            "argv": agent_argv, "cwd": str(ROOT / "agent"),
             "log": str(logs / "agent.log"), "health": f"{state['urls']['agent']}/health",
         }
         process = _spawn("agent", agent_argv, cwd=ROOT / "agent",
@@ -428,10 +466,24 @@ def start(env_file: Path, *, keep_on_failure: bool, mission_control: bool = True
 # ── Stop ─────────────────────────────────────────────────────────────
 
 
+def _load_credentials(state: dict) -> dict[str, str]:
+    credentials_path = state.get("credentials_path")
+    if not credentials_path:
+        return {}
+    try:
+        data = json.loads(Path(credentials_path).read_text())
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def _cancel_active_work(state: dict) -> None:
     """Send cancellation to the daemon before any process stops."""
+    api_key = _load_credentials(state).get("api_key", "")
+    if not api_key:
+        return
     url = state["urls"]["daemon"] + "/benchmarks/runs?limit=50"
-    headers = {"Authorization": f"Bearer {state['api_key']}"}
+    headers = {"Authorization": f"Bearer {api_key}"}
     try:
         with urllib.request.urlopen(
             urllib.request.Request(url, headers=headers), timeout=5,
@@ -483,22 +535,22 @@ def stop(env_file: Path, *, strict: bool = True) -> dict:
         if database.is_file():
             shutil.copy2(database, artifacts / database.name)
         state["artifacts_dir"] = str(artifacts)
-    leftover_secrets = []
+    leftover_files: list[str] = []
     if root.exists():
         shutil.rmtree(root, ignore_errors=True)
         if root.exists():
-            leftover_secrets = [
+            leftover_files = [
                 str(path) for path in root.rglob("credentials.json")
             ]
     report = {
         "stopped": True,
         "survivors": survivors,
         "bound_ports": bound,
-        "leftover_secrets": leftover_secrets,
+        "leftover_files": leftover_files,
     }
     state["teardown"] = report
     env_file.write_text(json.dumps(state, indent=2, sort_keys=True))
-    if strict and (survivors or bound or leftover_secrets):
+    if strict and (survivors or bound or leftover_files):
         raise StackError(f"teardown left state behind: {report}")
     return report
 
@@ -511,6 +563,13 @@ def restart(env_file: Path, services: tuple[str, ...] = ("daemon", "agent")) -> 
     same ports, so every stored URL keeps working.
     """
     state = json.loads(env_file.read_text())
+    credentials = _load_credentials(state)
+    if not credentials:
+        raise StackError("the stack credentials file is missing or unreadable")
+    base_env = _clean_base_env()
+    config_path = Path(state["config_path"])
+    database_path = str(state["database_path"])
+    root = Path(state["root"])
     report: dict = {"restarted": [], "failed": []}
     for name in reversed(services):
         pid = state.get("processes", {}).get(name)
@@ -525,8 +584,17 @@ def restart(env_file: Path, services: tuple[str, ...] = ("daemon", "agent")) -> 
         deadline = time.time() + 30.0
         while not _port_free(port) and time.time() < deadline:
             time.sleep(0.2)
+        launch_env = _build_service_env(
+            name,
+            base_env=base_env,
+            config_path=config_path,
+            database_path=database_path,
+            root=root,
+            urls=state["urls"],
+            credentials=credentials,
+        )
         process = _spawn(name, list(launch["argv"]), cwd=Path(launch["cwd"]),
-                         env=dict(launch["env"]), log_path=Path(launch["log"]))
+                         env=launch_env, log_path=Path(launch["log"]))
         state["processes"][name] = process.pid
         if not _wait_http(launch["health"], timeout=120):
             report["failed"].append(name)
@@ -567,8 +635,12 @@ def main() -> int:
                 env_file, keep_on_failure=args.keep_on_failure,
                 mission_control=not args.without_mission_control,
             )
-            print(json.dumps({"ports": state["ports"], "urls": state["urls"],
-                              "env_file": str(env_file)}, sort_keys=True))
+            summary = {
+                "ports": dict(state["ports"]),
+                "urls": dict(state["urls"]),
+                "env_file": str(env_file),
+            }
+            print(json.dumps(summary, sort_keys=True))
         elif args.command == "stop":
             print(json.dumps(stop(env_file), sort_keys=True))
         elif args.command == "restart":
