@@ -97,5 +97,26 @@ describe("Mission Control request authentication", () => {
     expect(
       proxy(request({ "X-BMAS-Dashboard-Key": "wrong-secret" })).status,
     ).toBe(401);
+    const nullPaddedBasic = Buffer.from("operator:dashboard-secret\0").toString(
+      "base64",
+    );
+    expect(
+      proxy(request({ Authorization: `Basic ${nullPaddedBasic}` })).status,
+    ).toBe(401);
+    expect(
+      proxy(request({ "X-BMAS-Dashboard-Key": "x".repeat(256) })).status,
+    ).toBe(401);
+  });
+
+  it("supports dashboard keys longer than the minimum comparison buffer", () => {
+    const longKey = "k".repeat(96);
+    process.env.BMAS_DASHBOARD_KEY = longKey;
+
+    expect(
+      proxy(request({ "X-BMAS-Dashboard-Key": longKey })).status,
+    ).toBe(200);
+    expect(
+      proxy(request({ "X-BMAS-Dashboard-Key": `${longKey}-extra` })).status,
+    ).toBe(401);
   });
 });
