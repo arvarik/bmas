@@ -795,24 +795,25 @@ def test_new_required_group_fails_until_every_consumer_includes_it(
 
 def test_workflow_missing_a_partition_fails(tmp_path: Path) -> None:
     workflow_path = REPO_ROOT / ".github" / "workflows" / "ci.yml"
-    reduced = workflow_path.read_text(encoding="utf-8").replace(
-        "run: python3 scripts/run-test-manifest.py --profile ci.agent\n",
-        "run: echo skipped\n",
-    )
-    reduced_path = tmp_path / "reduced-ci.yml"
-    reduced_path.write_text(reduced, encoding="utf-8")
-    outcome = subprocess.run(
-        [
-            PYTHON,
-            str(SCRIPTS_DIR / "validate-test-manifest.py"),
-            "--ci-workflow",
-            str(reduced_path),
-        ],
-        capture_output=True,
-        text=True,
-    )
-    assert outcome.returncode == 1
-    assert "ci.agent" in outcome.stderr
+    for profile_id in ("ci.agent", "ci.daemon-core", "ci.daemon-runtime", "ci.daemon-stack"):
+        reduced = workflow_path.read_text(encoding="utf-8").replace(
+            f"run: python3 scripts/run-test-manifest.py --profile {profile_id}\n",
+            "run: echo skipped\n",
+        )
+        reduced_path = tmp_path / f"reduced-{profile_id}.yml"
+        reduced_path.write_text(reduced, encoding="utf-8")
+        outcome = subprocess.run(
+            [
+                PYTHON,
+                str(SCRIPTS_DIR / "validate-test-manifest.py"),
+                "--ci-workflow",
+                str(reduced_path),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        assert outcome.returncode == 1
+        assert profile_id in outcome.stderr
 
 
 # ── Reserved lifecycle ─────────────────────────────────────────────

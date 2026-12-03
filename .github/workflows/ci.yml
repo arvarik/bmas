@@ -20,11 +20,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # ── Daemon (Python) + repository contracts ─────────────────────────
-  daemon:
-    name: Daemon — tests + type-check + lint
+  # ── Daemon core + repository contracts ─────────────────────────────
+  daemon-core:
+    name: Daemon — core & contracts
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,22 +51,107 @@ jobs:
         run: |
           UV_PROJECT_ENVIRONMENT="$PWD/.venv" uv sync --project daemon --locked --python python3
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-          # The stack-backed conformance and journey groups start Redis,
-          # the fake provider, the daemon, and the agent as real processes.
+          # daemon.tests exercises the full daemon suite including stack-backed tests.
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends redis-server
 
-      - name: Publish the resolved check list (daemon + repository contracts)
-        run: python3 scripts/run-test-manifest.py --profile ci.daemon --list
+      - name: Publish the resolved check list (daemon-core)
+        run: python3 scripts/run-test-manifest.py --profile ci.daemon-core --list
 
-      - name: Run the manifest partition (daemon + repository contracts)
-        run: python3 scripts/run-test-manifest.py --profile ci.daemon
+      - name: Run the manifest partition (daemon-core)
+        run: python3 scripts/run-test-manifest.py --profile ci.daemon-core
 
       - name: Upload the manifest result record
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-manifest-result-daemon
+          name: test-manifest-result-daemon-core
+          path: test-results/
+          if-no-files-found: ignore
+
+  # ── Daemon runtime, budget & evaluation contracts ──────────────────
+  daemon-runtime:
+    name: Daemon — runtime & invariants
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: true
+          cache-dependency-glob: "daemon/uv.lock"
+
+      - name: Install dependencies
+        run: |
+          UV_PROJECT_ENVIRONMENT="$PWD/.venv" uv sync --project daemon --locked --python python3
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Publish the resolved check list (daemon-runtime)
+        run: python3 scripts/run-test-manifest.py --profile ci.daemon-runtime --list
+
+      - name: Run the manifest partition (daemon-runtime)
+        run: python3 scripts/run-test-manifest.py --profile ci.daemon-runtime
+
+      - name: Upload the manifest result record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-manifest-result-daemon-runtime
+          path: test-results/
+          if-no-files-found: ignore
+
+  # ── Daemon conformance, migration & stack journeys ─────────────────
+  daemon-stack:
+    name: Daemon — conformance & stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: true
+          cache-dependency-glob: "daemon/uv.lock"
+
+      - name: Install dependencies
+        run: |
+          UV_PROJECT_ENVIRONMENT="$PWD/.venv" uv sync --project daemon --locked --python python3
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          # The stack-backed conformance and journey groups start Redis,
+          # the fake provider, the daemon, and the agent as real processes.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends redis-server
+
+      - name: Publish the resolved check list (daemon-stack)
+        run: python3 scripts/run-test-manifest.py --profile ci.daemon-stack --list
+
+      - name: Run the manifest partition (daemon-stack)
+        run: python3 scripts/run-test-manifest.py --profile ci.daemon-stack
+
+      - name: Upload the manifest result record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-manifest-result-daemon-stack
           path: test-results/
           if-no-files-found: ignore
 
@@ -196,11 +281,37 @@ jobs:
           UV_PROJECT_ENVIRONMENT="$PWD/.venv" uv sync --project daemon --locked --no-dev --python python3
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
+      - name: Resolve Playwright package version
+        id: playwright-version
+        run: |
+          version=$(node -p "require('./mission-control/package-lock.json').packages['node_modules/@playwright/test'].version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # mission-control.browser-install (scripts/ensure-playwright.py) verifies the
+      # restored ~/.cache/ms-playwright binaries and ldd shared libraries, downloading
+      # Chromium or running install-deps only when missing.
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
       - name: Publish the resolved check list (mission-control)
         run: python3 scripts/run-test-manifest.py --profile ci.mission-control --list
 
       - name: Run the manifest partition (mission-control)
         run: python3 scripts/run-test-manifest.py --profile ci.mission-control
+
+      - name: Publish Playwright & E2E summaries
+        if: ${{ !cancelled() }}
+        run: |
+          for group in mission-control.browser-install mission-control.e2e mission-control.full-stack-journey; do
+            log=$(find test-results -path "*/groups/${group}/attempt-*/stdout.log" | sort | tail -n 1)
+            if [[ -n "$log" ]]; then
+              echo "=== ${group} ==="
+              cat "$log"
+            fi
+          done
 
       - name: Upload the manifest result record
         if: ${{ !cancelled() }}
@@ -237,6 +348,18 @@ jobs:
           tags: bmas-${{ matrix.service }}:ci
           cache-from: type=gha,scope=docker-${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=docker-${{ matrix.service }}
+
+      - name: Compute UTC day for Grype DB cache
+        id: grype-date
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Grype vulnerability DB
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/grype/db
+          key: grype-db-${{ runner.os }}-${{ steps.grype-date.outputs.day }}
+          restore-keys: |
+            grype-db-${{ runner.os }}-
 
       - name: Scan image for fixed high & critical vulnerabilities
         uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2

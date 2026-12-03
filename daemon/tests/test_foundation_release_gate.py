@@ -61,9 +61,16 @@ def test_ci_and_local_require_the_same_groups(manifest):
         "daemon.foundation-release-gate",
     ):
         assert group_id in required, group_id
-    # The continuous integration daemon partition covers every required
-    # daemon group.
-    ci_daemon = profiles["ci.daemon"]["selector"]["groups"]
+    # The continuous integration daemon partitions cover every required
+    # daemon group without duplicates.
+    daemon_profiles = [
+        p for pid, p in profiles.items() if pid.startswith("ci.daemon")
+    ]
+    assert daemon_profiles
+    ci_daemon = [
+        gid for p in daemon_profiles for gid in p["selector"]["groups"]
+    ]
+    assert len(ci_daemon) == len(set(ci_daemon))
     required_daemon = {
         gid for gid in required if gid.startswith("daemon.")
     }
