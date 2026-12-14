@@ -16,10 +16,10 @@
     "test:e2e:full-stack": "BMAS_E2E_PROJECT=full-stack playwright test --project=full-stack"
   },
   "dependencies": {
-    "@tanstack/react-virtual": "^3.14.31",
+    "@tanstack/react-virtual": "^3.14.32",
     "@xyflow/react": "^13.0.3",
-    "js-yaml": "^5.5.0",
-    "lucide-react": "^1.86.0",
+    "js-yaml": "^5.5.1",
+    "lucide-react": "^1.88.0",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
