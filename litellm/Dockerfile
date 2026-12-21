@@ -6,7 +6,7 @@
 # from bmas.yaml, then launches the proxy.
 # ─────────────────────────────────────────────────────────────────────
 
-FROM ghcr.io/berriai/litellm:v1.112.1@sha256:2a7674629d3fe9307c7906a2d72488de6a875e27228fbe0332756753ec4d24b2
+FROM ghcr.io/berriai/litellm:1.114.2@sha256:bbd6a42197374609fba9da8ca2e4a48d96cae2c60662d94ecd4627fe3481bec3
 
 # Upstream runs as nonroot (65532) and Chainguard/apko pins =version in /etc/apk/world;
 # Wolfi package names encode ABI, so unpinning lets same-ABI security patches apply.
